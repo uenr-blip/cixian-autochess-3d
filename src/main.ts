@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import './style.css';
-import { ToyAudio } from './audio';
+import { GuofengAudio } from './audio';
 import { buildMuseumChessboard, COLS, ROWS, tileToWorld, type BoardResult } from './chessBoard';
 import { STAGES, SYNERGIES, UNIT_POOL, UNITS, type SynergyId } from './chessData';
 
@@ -78,7 +78,7 @@ const MODEL_PATHS = [
 class CixianAutoChessGame {
   private canvas = document.getElementById('gl-canvas') as HTMLCanvasElement;
   private fxLayer = document.getElementById('fx-layer')!;
-  private audio = new ToyAudio();
+  private audio = new GuofengAudio();
 
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
@@ -127,7 +127,8 @@ class CixianAutoChessGame {
   }
 
   private setupThree() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
@@ -135,34 +136,44 @@ class CixianAutoChessGame {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1018);
 
-    // REAL Museum Studio IBL Reflections (makes gold, jade & porcelain gleam!)
+    // Subtle Museum Studio IBL Reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.6;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 110);
-    this.camera.position.set(0, 12.8, 14.8);
-    this.camera.lookAt(0, 0.4, -0.6);
 
-    // Warm Museum Spotlight + Cool Rim Accent
-    const hemi = new THREE.HemisphereLight(0xfff4df, 0x1a2232, 0.9);
-    const spot = new THREE.DirectionalLight(0xfff3dc, 1.9);
-    spot.position.set(7, 20, 11);
+    // Dramatic Warm Golden Museum Spotlights
+    const hemi = new THREE.HemisphereLight(0xffe8c2, 0x16111c, 0.65);
+    const spot = new THREE.SpotLight(0xfff0d4, 5.4, 44, Math.PI * 0.36, 0.55, 0.45);
+    spot.position.set(4, 19, 9);
+    spot.target.position.set(0, 0, -1.5);
     spot.castShadow = true;
     spot.shadow.mapSize.set(1024, 1024);
-    const rim = new THREE.DirectionalLight(0x52c8ff, 0.85);
-    rim.position.set(-12, 10, -10);
-    this.scene.add(hemi, spot, rim);
+    const keyFill = new THREE.DirectionalLight(0xffdfb0, 1.2);
+    keyFill.position.set(-8, 14, 10);
+    const rim = new THREE.DirectionalLight(0x52c8ff, 0.78);
+    rim.position.set(-12, 10, -12);
+    this.scene.add(hemi, spot, spot.target, keyFill, rim);
 
     const resize = () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
+      this.fitCamera(0);
     };
     window.addEventListener('resize', resize);
     resize();
+  }
+
+  private fitCamera(driftX: number) {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    // Pull camera smoothly back on portrait / narrow viewports so all 6 columns fit with zero clipping!
+    const pull = aspect < 1.25 ? Math.min(2.15, 1.25 / Math.max(0.5, aspect)) : 1.0;
+    this.camera.position.set(driftX, 12.6 * pull, 14.8 * pull);
+    this.camera.lookAt(0, 0.2, aspect < 1.0 ? -0.4 : -0.7);
   }
 
   private async loadModels() {
@@ -216,13 +227,14 @@ class CixianAutoChessGame {
     document.getElementById('btn-codex-close')!.onclick = () => document.getElementById('codex-modal')!.classList.add('hidden');
     document.getElementById('btn-sound')!.onclick = () => {
       const on = this.audio.toggle();
-      document.getElementById('btn-sound')!.textContent = on ? '♪' : '✕';
+      document.getElementById('btn-sound')!.textContent = on ? '律' : '静';
     };
 
     // Click 3D Chessboard Tiles / Pieces to Select & Reposition
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.phase !== 'prep') return;
-      this.audio.startBgm();
+      this.audio.setMode('battle');
+    this.audio.startBgm();
       const rect = this.canvas.getBoundingClientRect();
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -278,6 +290,7 @@ class CixianAutoChessGame {
 
   private enterPrepPhase() {
     this.phase = 'prep';
+    this.audio.setMode('prep');
     this.clearBattleEntities();
     this.rerollShop(false);
     this.rebuildPrepBoard();
@@ -394,8 +407,9 @@ class CixianAutoChessGame {
     this.board.highlightTile(ru.col, ru.row, 'selected');
     const def = UNITS[ru.unitId];
     const mult = ru.star === 3 ? 3.2 : ru.star === 2 ? 1.8 : 1;
+    (document.getElementById('ins-img') as HTMLImageElement).src = `./portraits/${ru.unitId}.png`;
     document.getElementById('ins-name')!.textContent = `${def.name} ${'★'.repeat(ru.star)}`;
-    document.getElementById('btn-sell')!.textContent = `卖出 +${def.cost * ru.star}🪙`;
+    document.getElementById('btn-sell')!.textContent = `出售 +${def.cost * ru.star}✦`;
     document.getElementById('ins-stats')!.textContent = `气血 ${Math.round(def.hp * mult)} · 攻击 ${Math.round(def.atk * mult)}`;
     document.getElementById('ins-skill')!.textContent = `大招【${def.skillName}】：${def.skillDesc}`;
     document.getElementById('ins-story')!.textContent = def.idiomStory;
@@ -527,7 +541,17 @@ class CixianAutoChessGame {
     document.getElementById('lbl-hint')!.textContent = wave.idiomHint;
     document.getElementById('lbl-life')!.textContent = String(this.life);
     document.getElementById('lbl-gold')!.textContent = String(this.gold);
-    document.getElementById('lbl-pop')!.textContent = `${this.roster.length} / ${this.maxPop}`;
+    document.getElementById('lbl-pop')!.textContent = `${this.roster.length}/${this.maxPop}`;
+
+    // Render 6-stage progress pips
+    const pipsEl = document.getElementById('stage-pips')!;
+    pipsEl.innerHTML = '';
+    STAGES.forEach((st, i) => {
+      const sp = document.createElement('span');
+      sp.className = `pip${i < this.stageIdx ? ' done' : i === this.stageIdx ? ' now' : ''}`;
+      sp.textContent = i === STAGES.length - 1 ? '♛' : String(st.stage);
+      pipsEl.appendChild(sp);
+    });
 
     const isPrep = this.phase === 'prep';
     (document.getElementById('btn-reroll') as HTMLButtonElement).disabled = !isPrep || this.gold < 2;
@@ -540,19 +564,21 @@ class CixianAutoChessGame {
       const btn = document.createElement('button');
       if (!id) {
         btn.className = 'shop-card sold';
-        btn.innerHTML = `<div class="sc-name">已招募</div>`;
+        btn.innerHTML = `<div class="sc-info"><div class="sc-name">已招募</div></div>`;
       } else {
         const def = UNITS[id];
         const owned = this.roster.filter((u) => u.unitId === id && u.star === 1).length;
-        btn.className = `shop-card${owned >= 2 ? ' upgrade-hint' : ''}`;
+        btn.className = `shop-card cost-${def.cost}${owned >= 2 ? ' upgrade-hint' : ''}`;
         const synNames = def.synergies.map((s) => SYNERGIES[s].name).join(' · ');
         btn.innerHTML = `
-          <div class="sc-top">
-            <span class="sc-name">${def.name}${owned >= 2 ? ' ⬆2★' : ''}</span>
-            <span class="sc-cost">🪙${def.cost}</span>
+          <img class="sc-img" src="./portraits/${def.id}.png" alt="${def.name}" />
+          <div class="sc-overlay"></div>
+          ${owned >= 2 ? '<span class="sc-up-pill">★ 升2星!</span>' : ''}
+          <span class="sc-cost-pill">✦ ${def.cost}</span>
+          <div class="sc-info">
+            <div class="sc-name">${def.name}</div>
+            <div class="sc-syn">${synNames} · ${def.skillName}</div>
           </div>
-          <div class="sc-syn">${synNames}</div>
-          <div class="sc-skill">${def.skillName}</div>
         `;
         btn.onclick = () => this.buyFromShop(idx);
       }
@@ -572,7 +598,13 @@ class CixianAutoChessGame {
     for (const u of UNIT_POOL) {
       const d = document.createElement('div');
       d.className = 'cx-item';
-      d.innerHTML = `<div class="cx-head">${u.name} · ${u.title}（大招：${u.skillName}）</div><div class="cx-text">${u.idiomStory}</div>`;
+      d.innerHTML = `
+        <img class="cx-thumb" src="./portraits/${u.id}.png" alt="${u.name}" />
+        <div>
+          <div class="cx-head">${u.name} · ${u.title}（大招：${u.skillName}）</div>
+          <div class="cx-text">${u.idiomStory}</div>
+        </div>
+      `;
       body.appendChild(d);
     }
     document.getElementById('codex-modal')!.classList.remove('hidden');
@@ -589,6 +621,7 @@ class CixianAutoChessGame {
   // ==================== Auto-Battle Phase ====================
   private startBattle() {
     if (this.phase !== 'prep' || this.roster.length === 0) return;
+    this.audio.setMode('battle');
     this.audio.startBgm();
     this.selectUnit(null);
     this.clearPrepVisuals();
@@ -924,9 +957,9 @@ class CixianAutoChessGame {
 
     // Gentle luxury turntable camera drift in prep
     if (this.phase === 'prep') {
-      this.camera.position.set(Math.sin(this.elapsed * 0.18) * 1.2, 12.6, 14.6);
-      this.camera.lookAt(0, 0.4, -0.7);
+      this.fitCamera(Math.sin(this.elapsed * 0.18) * 1.1);
     } else if (this.phase === 'battle') {
+      this.fitCamera(0);
       this.stepBattle(dt);
     }
 

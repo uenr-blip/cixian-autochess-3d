@@ -29,17 +29,13 @@ export function buildMuseumChessboard(models: Record<string, THREE.Object3D>): B
   const boardW = COLS * TILE_SIZE;
   const boardD = ROWS * TILE_SIZE;
 
-  // 1. Dark museum gallery tabletop backdrop (seamless rich obsidian)
+  // 1. Transparent shadow-catcher gallery plane so the Nano Banana Imperial Backdrop shines behind the board!
   const studioFloor = new THREE.Mesh(
-    new THREE.CircleGeometry(46, 48),
-    new THREE.MeshStandardMaterial({
-      color: 0x0b1018,
-      roughness: 0.82,
-      metalness: 0.12,
-    })
+    new THREE.CircleGeometry(24, 48),
+    new THREE.ShadowMaterial({ opacity: 0.45 })
   );
   studioFloor.rotation.x = -Math.PI * 0.5;
-  studioFloor.position.y = -0.32;
+  studioFloor.position.y = -0.3;
   studioFloor.receiveShadow = true;
   group.add(studioFloor);
 
