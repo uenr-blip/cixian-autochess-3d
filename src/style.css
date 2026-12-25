@@ -107,9 +107,9 @@ html, body, #app {
 }
 .syn-card {
   padding: 8px 10px; border-radius: 9px;
-  background: linear-gradient(135deg, rgba(18, 15, 22, 0.84), rgba(14, 18, 28, 0.78));
-  border: 1px solid rgba(245, 210, 122, 0.22);
-  backdrop-filter: blur(8px); transition: all 0.2s;
+  background: linear-gradient(135deg, rgba(18, 15, 22, 0.92), rgba(14, 18, 28, 0.9));
+  border: 1px solid rgba(245, 210, 122, 0.24);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .syn-card.active {
   background: linear-gradient(135deg, rgba(58, 42, 18, 0.94), rgba(26, 20, 14, 0.94));
@@ -261,8 +261,8 @@ html, body, #app {
 .fs-sub { font-size: 10px; color: #ffdca8; letter-spacing: 2px; font-weight: 700; }
 .fight-seal.small { min-width: 164px; height: 46px; font-family: var(--font-calli); font-size: 24px; color: #fff8e2; letter-spacing: 3px; }
 
-/* Floating Unit HP/Mana Bars & Damage Pops */
-.unit-hud { position: absolute; transform: translate(-50%, -100%); width: 72px; pointer-events: none; }
+/* Floating Unit HP/Mana Bars & Damage Pops (GPU-composited translate3d, zero layout thrash) */
+.unit-hud { position: absolute; left: 0; top: 0; width: 72px; pointer-events: none; will-change: transform; }
 .uh-star {
   text-align: center; font-size: 10.5px; font-weight: 900; color: #ffe588;
   text-shadow: 0 1px 3px #000, 0 0 4px #000; margin-bottom: 2px; white-space: nowrap;
@@ -277,8 +277,8 @@ html, body, #app {
 .uh-mp { height: 100%; background: #48d2ff; transition: width 0.1s; }
 
 .dmg-pop {
-  position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 16px;
-  color: #ffffff; text-shadow: 0 2px 5px #000; white-space: nowrap;
+  position: absolute; left: 0; top: 0; font-weight: 900; font-size: 16px;
+  color: #ffffff; text-shadow: 0 2px 5px #000; white-space: nowrap; will-change: transform, opacity;
 }
 .dmg-pop.crit { font-family: var(--font-calli); font-size: 28px; color: #ffe047; }
 

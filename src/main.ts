@@ -82,6 +82,7 @@ class CixianAutoChessGame {
 
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
+  private bgTex: THREE.Texture | null = null;
   private camera!: THREE.PerspectiveCamera;
   private board!: BoardResult;
   private models: Record<string, THREE.Object3D> = {};
@@ -127,8 +128,8 @@ class CixianAutoChessGame {
   }
 
   private setupThree() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(0x000000, 0);
+    // Opaque single-layer WebGL swapchain (alpha: false) — eliminates macOS/Chrome compositor flicker 100%!
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.98;
@@ -136,8 +137,17 @@ class CixianAutoChessGame {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x09070c);
 
-    // Subtle Warm Museum Studio IBL Reflections (keeps white stone warm & blended with twilight!)
+    // Load Nano Banana Palace Backdrop directly into Three.js scene.background with aspect-cover UV!
+    new THREE.TextureLoader().load('./ui/museum_backdrop.jpg', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.bgTex = tex;
+      this.scene.background = tex;
+      this.updateBgCover();
+    });
+
+    // Subtle Warm Museum Studio IBL Reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.36;
@@ -145,13 +155,15 @@ class CixianAutoChessGame {
 
     this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 110);
 
-    // Dramatic Warm Golden Museum Spotlights
-    const hemi = new THREE.HemisphereLight(0xffddb0, 0x1a121c, 0.52);
-    const spot = new THREE.SpotLight(0xffe4b8, 4.8, 44, Math.PI * 0.36, 0.58, 0.45);
-    spot.position.set(4, 19, 9);
+    // Dramatic Warm Golden Museum Spotlights with anti-acne shadow bias
+    const hemi = new THREE.HemisphereLight(0xffddb0, 0x1a121c, 0.54);
+    const spot = new THREE.SpotLight(0xffe4b8, 4.8, 46, Math.PI * 0.36, 0.58, 0.45);
+    spot.position.set(4, 20, 9);
     spot.target.position.set(0, 0, -1.5);
     spot.castShadow = true;
-    spot.shadow.mapSize.set(1024, 1024);
+    spot.shadow.mapSize.set(2048, 2048);
+    spot.shadow.bias = -0.0012;
+    spot.shadow.normalBias = 0.035;
     const keyFill = new THREE.DirectionalLight(0xffd296, 1.05);
     keyFill.position.set(-8, 14, 10);
     const rim = new THREE.DirectionalLight(0x52c8ff, 0.65);
@@ -162,17 +174,33 @@ class CixianAutoChessGame {
       this.renderer.setSize(window.innerWidth, window.innerHeight, false);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
-      this.fitCamera(0);
+      this.fitCamera();
+      this.updateBgCover();
     };
     window.addEventListener('resize', resize);
     resize();
   }
 
-  private fitCamera(driftX: number) {
+  private updateBgCover() {
+    if (!this.bgTex || !this.bgTex.image) return;
+    const img = this.bgTex.image as HTMLImageElement;
+    const imgAspect = (img.width || 16) / (img.height || 9);
+    const viewAspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (viewAspect > imgAspect) {
+      const sy = imgAspect / viewAspect;
+      this.bgTex.repeat.set(1, sy);
+      this.bgTex.offset.set(0, (1 - sy) * 0.5);
+    } else {
+      const sx = viewAspect / imgAspect;
+      this.bgTex.repeat.set(sx, 1);
+      this.bgTex.offset.set((1 - sx) * 0.5, 0);
+    }
+  }
+
+  private fitCamera() {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    // Pull camera smoothly back on portrait / narrow viewports so all 6 columns fit with zero clipping!
     const pull = aspect < 1.25 ? Math.min(2.15, 1.25 / Math.max(0.5, aspect)) : 1.0;
-    this.camera.position.set(driftX, 12.6 * pull, 14.8 * pull);
+    this.camera.position.set(0, 12.6 * pull, 14.8 * pull);
     this.camera.lookAt(0, 0.2, aspect < 1.0 ? -0.4 : -0.7);
   }
 
@@ -331,14 +359,14 @@ class CixianAutoChessGame {
       g.add(fallback);
     }
 
-    // Collector's Star Halo Ring at base
+    // Collector's Star Halo Ring cleanly elevated above tile overlays (zero Z-fighting!)
     const ringCol = isBoss ? 0xff2e58 : star >= 3 ? 0xffd233 : star === 2 ? 0x4ce8ff : (team === 'player' ? 0x38d8a8 : 0xff5a52);
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(isBoss ? 1.2 : 0.78 + (star - 1) * 0.14, 0.055, 8, 32),
       new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.9 })
     );
     ring.rotation.x = Math.PI * 0.5;
-    ring.position.y = 0.04;
+    ring.position.y = 0.06;
     g.add(ring);
 
     // Face opponent!
@@ -762,11 +790,11 @@ class CixianAutoChessGame {
         }
       }
     } else if (caster.unitId === 'linxiangru') {
-      // Team Shield + Knockback
+      // Team Translucent Glowing Jade Dome Shields + Knockback
       const allies = this.battleUnits.filter((u) => u.team === caster.team && u.hp > 0);
       for (const a of allies) {
         a.shield += 220;
-        this.spawnRing(new THREE.Vector3(a.x, 0.35, a.z), 0x28d8a8, 1.8, 0.45);
+        this.spawnShieldDome(new THREE.Vector3(a.x, 1.0, a.z), 0x28d8a8);
       }
       this.applyDamage(target, Math.round(caster.atk * 1.8 * caster.skillMult), false);
     } else if (caster.unitId === 'feitian') {
@@ -785,6 +813,9 @@ class CixianAutoChessGame {
       }
     } else {
       // AoE Slash / Fire Blast / Qilin Thunder
+      if (caster.unitId === 'lanling') {
+        this.spawnCrescentArc(new THREE.Vector3(caster.x, 1.1, caster.z), Math.atan2(target.x - caster.x, target.z - caster.z));
+      }
       this.spawnRing(new THREE.Vector3(target.x, 0.35, target.z), def.color, 3.2, 0.45);
       for (const f of foes) {
         if (Math.hypot(f.x - target.x, f.z - target.z) < 3.1) {
@@ -880,6 +911,38 @@ class CixianAutoChessGame {
     });
   }
 
+  private spawnShieldDome(pos: THREE.Vector3, colorHex: number) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.36, depthWrite: false });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14), mat);
+    mesh.position.copy(pos);
+    this.fxRoot.add(mesh);
+    this.fxList.push({
+      node: mesh, life: 0.75, max: 0.75,
+      update: (p) => {
+        mesh.scale.setScalar(0.85 + p * 0.35);
+        mat.opacity = 0.38 * (1 - p);
+      },
+    });
+  }
+
+  private spawnCrescentArc(pos: THREE.Vector3, yaw: number) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd24c, transparent: true, opacity: 0.95, depthWrite: false });
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.16, 8, 24, Math.PI * 0.88), mat);
+    arc.rotation.x = Math.PI * 0.5;
+    const grp = new THREE.Group();
+    grp.position.copy(pos);
+    grp.rotation.y = yaw - Math.PI * 0.44;
+    grp.add(arc);
+    this.fxRoot.add(grp);
+    this.fxList.push({
+      node: grp, life: 0.38, max: 0.38,
+      update: (p) => {
+        grp.scale.setScalar(0.75 + p * 1.15);
+        mat.opacity = 1 - p;
+      },
+    });
+  }
+
   private spawnDingDrop(x: number, z: number) {
     const src = this.models['cixian/prop_ding'];
     const node = new THREE.Group();
@@ -915,10 +978,11 @@ class CixianAutoChessGame {
   private projectHud(dt: number) {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const proj = (pos: THREE.Vector3, el: HTMLElement) => {
+    const proj = (pos: THREE.Vector3, el: HTMLElement, centerY = false) => {
       const v = pos.clone().project(this.camera);
-      el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
-      el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      const sx = Math.round((v.x * 0.5 + 0.5) * w);
+      const sy = Math.round((-v.y * 0.5 + 0.5) * h);
+      el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, ${centerY ? '-50%' : '-100%'})`;
     };
 
     if (this.phase === 'prep') {
@@ -943,7 +1007,7 @@ class CixianAutoChessGame {
       if (d.life <= 0) { d.el.remove(); this.dmgPops.splice(i, 1); }
       else {
         d.pos.y += dt * 1.8;
-        proj(d.pos, d.el);
+        proj(d.pos, d.el, true);
         d.el.style.opacity = String(Math.min(1, (d.life / d.max) * 1.6));
       }
     }
@@ -959,15 +1023,11 @@ class CixianAutoChessGame {
     if (this.board) {
       for (const m of this.board.dustMotes) {
         m.mesh.position.y = m.baseY + Math.sin(this.elapsed * m.speed + m.phase) * 0.45;
-        m.mesh.position.x += Math.cos(this.elapsed * 0.3 + m.phase) * dt * 0.12;
       }
     }
 
-    // Gentle luxury turntable camera drift in prep
-    if (this.phase === 'prep') {
-      this.fitCamera(Math.sin(this.elapsed * 0.18) * 1.1);
-    } else if (this.phase === 'battle') {
-      this.fitCamera(0);
+    // Rock-solid museum camera (zero shimmer/flicker!)
+    if (this.phase === 'battle') {
       this.stepBattle(dt);
     }
 

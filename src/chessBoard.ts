@@ -32,28 +32,17 @@ export function buildMuseumChessboard(models: Record<string, THREE.Object3D>, ma
   const boardW = COLS * TILE_SIZE;
   const boardD = ROWS * TILE_SIZE;
 
-  // 1. Transparent shadow-catcher gallery plane
-  const studioFloor = new THREE.Mesh(
-    new THREE.CircleGeometry(24, 48),
-    new THREE.ShadowMaterial({ opacity: 0.5 })
-  );
-  studioFloor.rotation.x = -Math.PI * 0.5;
-  studioFloor.position.y = -0.3;
-  studioFloor.receiveShadow = true;
-  group.add(studioFloor);
-
-  // 2. Carved Rosewood & Obsidian Stepped Museum Plinth
+  // 1. Carved Rosewood & Obsidian Stepped Museum Plinth (strictly below y=0.16 so zero Z-fighting with boardSlab!)
   const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(boardW + 1.5, 0.54, boardD + 1.5),
+    new THREE.BoxGeometry(boardW + 1.5, 0.56, boardD + 1.5),
     new THREE.MeshStandardMaterial({
       color: 0x161012,
-      roughness: 0.34,
-      metalness: 0.42,
+      roughness: 0.36,
+      metalness: 0.38,
     })
   );
-  plinth.position.y = -0.05;
+  plinth.position.y = -0.12;
   plinth.receiveShadow = true;
-  plinth.castShadow = true;
   group.add(plinth);
 
   // Brushed Antique Gold Outer Trim Frame + 4 Sculpted Corner Finials
@@ -94,21 +83,21 @@ export function buildMuseumChessboard(models: Record<string, THREE.Object3D>, ma
   boardTex.anisotropy = Math.min(16, maxAniso);
 
   const boardSlab = new THREE.Mesh(
-    new THREE.BoxGeometry(boardW, 0.12, boardD),
+    new THREE.BoxGeometry(boardW, 0.10, boardD),
     new THREE.MeshStandardMaterial({
       map: boardTex,
       bumpMap: boardTex,
-      bumpScale: 0.045,
-      roughness: 0.26,
-      metalness: 0.24,
+      bumpScale: 0.035,
+      roughness: 0.28,
+      metalness: 0.22,
     })
   );
-  boardSlab.position.set(0, 0.21, 0);
+  boardSlab.position.set(0, 0.22, 0);
   boardSlab.receiveShadow = true;
   group.add(boardSlab);
 
-  // 4. Transparent Interactive Highlight Overlays for all 24 Tiles
-  const hitGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.1, TILE_SIZE - 0.1);
+  // 4. Transparent Interactive Highlight Overlays for all 24 Tiles (clean 2.5cm above boardSlab)
+  const hitGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.12, TILE_SIZE - 0.12);
   const tileMap = new Map<string, THREE.MeshBasicMaterial>();
 
   for (let r = 0; r < ROWS; r++) {
@@ -122,7 +111,7 @@ export function buildMuseumChessboard(models: Record<string, THREE.Object3D>, ma
       const tile = new THREE.Mesh(hitGeo, mat);
       tile.rotation.x = -Math.PI * 0.5;
       const pos = tileToWorld(c, r);
-      tile.position.set(pos.x, 0.285, pos.z);
+      tile.position.set(pos.x, 0.295, pos.z);
       tile.userData = { col: c, row: r, isTile: true };
       group.add(tile);
       tileMeshes.push(tile);
@@ -137,13 +126,13 @@ export function buildMuseumChessboard(models: Record<string, THREE.Object3D>, ma
       new THREE.MeshStandardMaterial({ color: 0x1a1416, roughness: 0.34, metalness: 0.45 })
     );
     pedestal.position.set(0, 0.0, -(boardD * 0.5 + 4.4));
-    const pedRing = new THREE.Mesh(new THREE.TorusGeometry(3.82, 0.08, 10, 48), brassMat);
+    const pedRing = new THREE.Mesh(new THREE.TorusGeometry(3.84, 0.08, 10, 48), brassMat);
     pedRing.rotation.x = Math.PI * 0.5;
-    pedRing.position.set(0, 0.28, -(boardD * 0.5 + 4.4));
+    pedRing.position.set(0, 0.30, -(boardD * 0.5 + 4.4));
 
     const gulou = SkeletonUtils.clone(models['cixian/landmark_gulou']);
     gulou.scale.setScalar(6.2);
-    gulou.position.set(0, 0.28, -(boardD * 0.5 + 4.4));
+    gulou.position.set(0, 0.32, -(boardD * 0.5 + 4.4));
     group.add(pedestal, pedRing, gulou);
   }
 
