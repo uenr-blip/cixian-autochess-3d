@@ -35,6 +35,7 @@
         <div class="stat-chip life"><span class="sc-ic">❤</span><span id="lbl-life">3</span></div>
         <div class="stat-chip gold"><span class="sc-ic">✦</span><span id="lbl-gold">12</span></div>
         <div class="stat-chip pop"><span class="sc-ic">♟</span><span id="lbl-pop">2/3</span></div>
+        <button id="btn-speed" class="ornate-btn" title="战斗倍速">1×</button>
         <button id="btn-codex" class="ornate-btn" title="成语羁绊图鉴">典故图鉴</button>
         <button id="btn-sound" class="ornate-btn sq" title="音效开关">律</button>
       </div>
@@ -64,7 +65,7 @@
     <!-- Center Toast Banner -->
     <div id="banner" class="hidden"></div>
 
-    <!-- Bottom Luxury Blind-Box Shop Dock -->
+    <!-- Bottom Luxury Blind-Box Shop Dock (Prep Phase) -->
     <div id="bottom-dock">
       <div class="dock-actions">
         <button id="btn-reroll" class="dock-btn">
@@ -83,6 +84,27 @@
         <span class="fs-main">开 战</span>
         <span class="fs-sub">入阵破敌</span>
       </button>
+    </div>
+
+    <!-- Bottom Battle-Time Tactical Spells Dock (Active Player Control during Combat!) -->
+    <div id="battle-dock" class="hidden">
+      <div class="cmd-meter">
+        <div class="cmd-head">
+          <span>主公军令</span>
+          <span id="lbl-cmd">4.0 / 10</span>
+        </div>
+        <div class="cmd-bar-bg"><div id="cmd-bar-fill"></div></div>
+      </div>
+      <div id="spell-cards" class="spell-cards"></div>
+    </div>
+
+    <!-- Hex Augment 3-Choice Modal (成语奇谋三选一) -->
+    <div id="aug-modal" class="modal-overlay hidden">
+      <div class="modal-box aug-box">
+        <div class="modal-title">★ 成语奇谋 · 择一秘策 ★</div>
+        <div class="aug-sub">每过一回领悟一条逆天成语奇谋，打造你的无敌流派！</div>
+        <div id="aug-cards" class="aug-cards"></div>
+      </div>
     </div>
 
     <!-- Illustrated Idiom Codex Modal -->

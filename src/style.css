@@ -312,6 +312,65 @@ html, body, #app {
 .cx-head { font-size: 14px; font-weight: 900; color: #ffe599; margin-bottom: 3px; }
 .cx-text { font-size: 11.5px; color: #c8beac; line-height: 1.45; }
 
+/* Battle-Time Tactical Spell Dock */
+#battle-dock {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 26;
+  width: min(860px, calc(100vw - 20px));
+  padding: 10px 14px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(28, 18, 20, 0.95), rgba(14, 10, 14, 0.98));
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.85);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cmd-meter { display: flex; flex-direction: column; gap: 4px; }
+.cmd-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: var(--gold-bright); }
+.cmd-bar-bg {
+  height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden;
+  border: 1px solid rgba(245, 210, 122, 0.45);
+}
+#cmd-bar-fill {
+  height: 100%; width: 40%;
+  background: linear-gradient(90deg, #e68a24, #ffdf6b, #fff5c0);
+  transition: width 0.08s linear;
+}
+.spell-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.spell-btn {
+  padding: 9px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+  background: linear-gradient(155deg, rgba(48, 34, 24, 0.94), rgba(22, 16, 18, 0.96));
+  border: 1.5px solid var(--gold-line); color: #fff8e6;
+  display: flex; align-items: center; gap: 8px; transition: transform 0.12s, border-color 0.12s;
+}
+.spell-btn:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--gold-bright); box-shadow: 0 6px 18px rgba(245, 206, 110, 0.35); }
+.spell-btn:disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.6); }
+.sp-ic {
+  width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+  font-family: var(--font-calli); font-size: 22px; color: #1b1206;
+  display: flex; align-items: center; justify-content: center;
+}
+.sp-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp-name { font-size: 13px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.sp-cost { font-size: 11px; color: var(--gold-bright); }
+.sp-desc { font-size: 10.5px; color: #d0c4b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Hex Augment 3-Choice Modal */
+.aug-box { width: min(720px, 95vw); }
+.aug-sub { font-size: 12.5px; color: #d8ccb8; text-align: center; }
+.aug-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.aug-card {
+  padding: 14px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: linear-gradient(160deg, rgba(46, 34, 20, 0.95), rgba(18, 14, 20, 0.98));
+  border: 1.5px solid var(--gold-line); color: #fff8e6;
+  display: flex; flex-direction: column; gap: 6px; transition: transform 0.14s, border-color 0.14s;
+}
+.aug-card:hover { transform: translateY(-4px); border-color: var(--gold-bright); box-shadow: 0 12px 28px rgba(245, 206, 110, 0.3); }
+.aug-tag {
+  align-self: flex-start; font-size: 10.5px; font-weight: 900; padding: 2px 8px; border-radius: 999px;
+  background: rgba(245, 210, 122, 0.2); color: var(--gold-bright); border: 1px solid var(--gold-line);
+}
+.aug-name { font-family: var(--font-calli); font-size: 24px; color: var(--gold-bright); letter-spacing: 2px; }
+.aug-desc { font-size: 12px; color: #84e8ff; font-weight: 800; line-height: 1.4; }
+.aug-story { font-size: 11px; color: #b8ae9c; line-height: 1.4; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 6px; }
+
 /* ==================== Mobile / Portrait / Narrow Window Responsive Layout ==================== */
 @media (max-width: 860px) {
   #top-bar {
@@ -368,4 +427,10 @@ html, body, #app {
   .sc-name { font-size: 11.5px; }
   .sc-syn { display: none; }
   .sc-cost-pill { font-size: 10px; padding: 1px 5px; }
+
+  .spell-cards { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .spell-btn { padding: 6px 8px; }
+  .sp-ic { width: 28px; height: 28px; font-size: 17px; }
+  .sp-desc { display: none; }
+  .aug-cards { grid-template-columns: 1fr; }
 }

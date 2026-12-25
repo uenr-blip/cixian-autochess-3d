@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import './style.css';
 import { GuofengAudio } from './audio';
 import { buildMuseumChessboard, COLS, ROWS, tileToWorld, type BoardResult } from './chessBoard';
-import { STAGES, SYNERGIES, UNIT_POOL, UNITS, type SynergyId } from './chessData';
+import { AUGMENTS, STAGES, SYNERGIES, TACTICAL_SPELLS, UNIT_POOL, UNITS, type SynergyId, type TacticalSpell } from './chessData';
 
 interface RosterUnit {
   uid: number;
@@ -93,11 +93,16 @@ class CixianAutoChessGame {
   private pointer = new THREE.Vector2();
 
   // Game State
-  private phase: 'prep' | 'battle' | 'end' = 'prep';
+  private phase: 'prep' | 'battle' | 'augment' | 'end' = 'prep';
   private stageIdx = 0;
   private life = 3;
   private gold = 12;
   private maxPop = 3;
+  private winStreak = 0;
+  private battleSpeed = 1;
+  private cmdEnergy = 4;
+  private activeAugments = new Set<string>();
+  private rallyTimer = 0;
   private nextUid = 1;
 
   private roster: RosterUnit[] = [];
@@ -253,6 +258,10 @@ class CixianAutoChessGame {
     document.getElementById('btn-restart')!.onclick = () => this.startNewGame();
     document.getElementById('btn-codex')!.onclick = () => this.openCodex();
     document.getElementById('btn-codex-close')!.onclick = () => document.getElementById('codex-modal')!.classList.add('hidden');
+    document.getElementById('btn-speed')!.onclick = () => {
+      this.battleSpeed = this.battleSpeed === 1 ? 2 : 1;
+      document.getElementById('btn-speed')!.textContent = `${this.battleSpeed}×`;
+    };
     document.getElementById('btn-sound')!.onclick = () => {
       const on = this.audio.toggle();
       document.getElementById('btn-sound')!.textContent = on ? '律' : '静';
@@ -304,10 +313,13 @@ class CixianAutoChessGame {
 
   private startNewGame() {
     document.getElementById('end-modal')!.classList.add('hidden');
+    document.getElementById('aug-modal')!.classList.add('hidden');
     this.stageIdx = 0;
     this.life = 3;
     this.gold = 12;
     this.maxPop = 3;
+    this.winStreak = 0;
+    this.activeAugments.clear();
     this.roster = [
       { uid: this.nextUid++, unitId: 'lanling', star: 1, col: 2, row: 2 },
       { uid: this.nextUid++, unitId: 'lion', star: 1, col: 3, row: 2 },
@@ -319,6 +331,8 @@ class CixianAutoChessGame {
   private enterPrepPhase() {
     this.phase = 'prep';
     this.audio.setMode('prep');
+    document.getElementById('bottom-dock')!.classList.remove('hidden');
+    document.getElementById('battle-dock')!.classList.add('hidden');
     this.clearBattleEntities();
     this.rerollShop(false);
     this.rebuildPrepBoard();
@@ -654,12 +668,20 @@ class CixianAutoChessGame {
     this.selectUnit(null);
     this.clearPrepVisuals();
     this.phase = 'battle';
+    this.cmdEnergy = this.activeAugments.has('binggui') ? 5.5 : 4.0;
+    this.rallyTimer = 0;
+    document.getElementById('bottom-dock')!.classList.add('hidden');
+    document.getElementById('battle-dock')!.classList.remove('hidden');
+    this.renderSpellDock();
 
     const syns = this.getActiveSynergies();
     const hasJX = syns.jiangxiang >= 2;
     const hasBC = syns.beichao >= 2;
     const hasZG = syns.zhanguo >= 2;
     const hasRS = syns.ruishou >= 2;
+    const hasPofu = this.activeAugments.has('pofu');
+    const hasCao = this.activeAugments.has('caochuan');
+    const hasTiebi = this.activeAugments.has('tiebi');
 
     // Spawn Player Battle Units
     for (const ru of this.roster) {
@@ -670,14 +692,15 @@ class CixianAutoChessGame {
       node.position.copy(pos);
       this.pieceRoot.add(node);
       const { hudEl, hpEl, mpEl } = this.makeUnitHud(ru.star, 'player');
-      const maxHp = Math.round(def.hp * mult);
+      const maxHp = Math.round(def.hp * mult * (hasTiebi ? 1.45 : 1));
       this.battleUnits.push({
         uid: ru.uid, unitId: ru.unitId, team: 'player', star: ru.star, isBoss: false,
         node, hudEl, hpEl, mpEl, x: pos.x, z: pos.z,
-        hp: maxHp, maxHp, shield: hasJX ? 200 : 0, mana: hasBC ? 30 : 0,
-        atk: Math.round(def.atk * mult), range: def.range * 1.45,
+        hp: maxHp, maxHp, shield: (hasJX ? 200 : 0) + (hasTiebi ? 300 : 0),
+        mana: (hasBC ? 30 : 0) + (hasCao ? 60 : 0),
+        atk: Math.round(def.atk * mult * (hasPofu ? 1.55 : 1)), range: def.range * 1.45,
         atkSpd: def.atkSpd * (hasJX ? 1.25 : 1), atkCd: 0.3,
-        critChance: hasZG ? 0.45 : 0.12, skillMult: hasBC ? 1.35 : 1.0,
+        critChance: hasZG ? 0.45 : 0.14, skillMult: hasBC ? 1.35 : 1.0,
         dmgReduce: hasRS ? 0.25 : 0, regen: hasRS ? 18 : 0, stun: 0, flash: 0, lunge: 0,
       });
     }
@@ -707,7 +730,139 @@ class CixianAutoChessGame {
     this.showBanner(`⚔ ${wave.title} · 开战！`, 1400);
   }
 
+  private renderSpellDock() {
+    const box = document.getElementById('spell-cards')!;
+    box.innerHTML = '';
+    for (const sp of TACTICAL_SPELLS) {
+      const btn = document.createElement('button');
+      btn.className = 'spell-btn';
+      btn.dataset.spellId = sp.id;
+      btn.innerHTML = `
+        <div class="sp-ic" style="background:${sp.color}">${sp.icon}</div>
+        <div class="sp-meta">
+          <div class="sp-name">${sp.name} <span class="sp-cost">${sp.cost}令</span></div>
+          <div class="sp-desc">${sp.desc}</div>
+        </div>
+      `;
+      btn.onclick = () => this.castTacticalSpell(sp);
+      box.appendChild(btn);
+    }
+    this.syncSpellButtons();
+  }
+
+  private syncSpellButtons() {
+    document.getElementById('lbl-cmd')!.textContent = `${this.cmdEnergy.toFixed(1)} / 10`;
+    document.getElementById('cmd-bar-fill')!.style.width = `${Math.min(100, this.cmdEnergy * 10)}%`;
+    document.querySelectorAll<HTMLButtonElement>('#spell-cards .spell-btn').forEach((btn) => {
+      const sp = TACTICAL_SPELLS.find((s) => s.id === btn.dataset.spellId);
+      if (sp) btn.disabled = this.phase !== 'battle' || this.cmdEnergy < sp.cost;
+    });
+  }
+
+  private castTacticalSpell(sp: TacticalSpell) {
+    if (this.phase !== 'battle' || this.cmdEnergy < sp.cost) return;
+    const aliveP = this.battleUnits.filter((u) => u.team === 'player' && u.hp > 0);
+    const aliveE = this.battleUnits.filter((u) => u.team === 'enemy' && u.hp > 0);
+    if (aliveE.length === 0 || aliveP.length === 0) return;
+
+    this.cmdEnergy -= sp.cost;
+    this.syncSpellButtons();
+    this.audio.playThunder();
+    this.showBanner(`★ 主公锦囊 · 【${sp.name}】！`, 1200);
+
+    if (sp.id === 'ding') {
+      // Drop giant 3D Bronze Ding on strongest enemy!
+      const target = aliveE.reduce((a, b) => (b.hp > a.hp ? b : a), aliveE[0]);
+      this.spawnDingDrop(target.x, target.z);
+      for (const e of aliveE) {
+        if (Math.hypot(e.x - target.x, e.z - target.z) < 4.5) {
+          this.applyDamage(e, 260 + this.stageIdx * 55, true);
+          e.stun = 1.8;
+        }
+      }
+    } else if (sp.id === 'rally') {
+      this.rallyTimer = 4.0;
+      for (const a of aliveP) {
+        const heal = Math.round(a.maxHp * 0.3);
+        a.hp = Math.min(a.maxHp, a.hp + heal);
+        this.spawnRing(new THREE.Vector3(a.x, 0.35, a.z), 0xff6b4a, 2.2, 0.45);
+        this.spawnDmgPop(new THREE.Vector3(a.x, 2.4, a.z), `+${heal}`, false);
+      }
+    } else if (sp.id === 'shield') {
+      for (const a of aliveP) {
+        a.shield += 280;
+        this.spawnShieldDome(new THREE.Vector3(a.x, 1.0, a.z), 0x28d8a8);
+      }
+    } else if (sp.id === 'summon') {
+      // Air-drop 2 Gilded Lion Reinforcements into the fray!
+      const target = aliveE[0];
+      [-1.6, 1.6].forEach((ox) => {
+        const sx = Math.max(-6, Math.min(6, target.x + ox));
+        const sz = Math.max(-3, Math.min(3, target.z + 1.4));
+        const node = this.makeUnitNode('lion', 1, 'player');
+        node.position.set(sx, 0.28, sz);
+        this.pieceRoot.add(node);
+        const { hudEl, hpEl, mpEl } = this.makeUnitHud(1, 'player', '奇兵石狮');
+        this.spawnRing(new THREE.Vector3(sx, 0.35, sz), 0x4cd8ff, 2.4, 0.45);
+        this.battleUnits.push({
+          uid: this.nextUid++, unitId: 'lion', team: 'player', star: 1, isBoss: false,
+          node, hudEl, hpEl, mpEl, x: sx, z: sz,
+          hp: 520, maxHp: 520, shield: 100, mana: 40,
+          atk: 54, range: 1.9, atkSpd: 1.1, atkCd: 0.2,
+          critChance: 0.2, skillMult: 1.0, dmgReduce: 0.15, regen: 0, stun: 0, flash: 0, lunge: 0,
+        });
+      });
+    }
+  }
+
+  private openAugmentModal() {
+    this.phase = 'augment';
+    const pool = AUGMENTS.filter((a) => !this.activeAugments.has(a.id));
+    if (pool.length === 0) { this.enterPrepPhase(); return; }
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const choices = pool.slice(0, 3);
+    const box = document.getElementById('aug-cards')!;
+    box.innerHTML = '';
+    for (const aug of choices) {
+      const btn = document.createElement('button');
+      btn.className = 'aug-card';
+      btn.innerHTML = `
+        <span class="aug-tag">${aug.tag}</span>
+        <div class="aug-name">${aug.name}</div>
+        <div class="aug-desc">${aug.desc}</div>
+        <div class="aug-story">${aug.story}</div>
+      `;
+      btn.onclick = () => {
+        this.activeAugments.add(aug.id);
+        this.audio.playLevelUp(true);
+        if (aug.id === 'dianshi') this.gold += 8;
+        if (aug.id === 'shenbing') {
+          this.maxPop = Math.min(7, this.maxPop + 1);
+          const pick = UNIT_POOL[Math.floor(Math.random() * UNIT_POOL.length)];
+          const spot = this.findFreePlayerTile();
+          this.roster.push({ uid: this.nextUid++, unitId: pick.id, star: 2, col: spot.col, row: spot.row });
+          this.showBanner(`★ 神兵天降！获得 2★【${pick.name}】！`, 1800);
+        } else {
+          this.showBanner(`★ 已领悟成语奇谋：【${aug.name}】！`, 1600);
+        }
+        document.getElementById('aug-modal')!.classList.add('hidden');
+        this.enterPrepPhase();
+      };
+      box.appendChild(btn);
+    }
+    document.getElementById('aug-modal')!.classList.remove('hidden');
+  }
+
   private stepBattle(dt: number) {
+    const simDt = dt * this.battleSpeed;
+    const cmdRate = this.activeAugments.has('binggui') ? 3.0 : 1.65;
+    this.cmdEnergy = Math.min(10, this.cmdEnergy + cmdRate * simDt);
+    if (this.rallyTimer > 0) this.rallyTimer = Math.max(0, this.rallyTimer - simDt);
+    this.syncSpellButtons();
+
     const aliveP = this.battleUnits.filter((u) => u.team === 'player' && u.hp > 0);
     const aliveE = this.battleUnits.filter((u) => u.team === 'enemy' && u.hp > 0);
 
@@ -718,10 +873,10 @@ class CixianAutoChessGame {
 
     for (const u of this.battleUnits) {
       if (u.hp <= 0) continue;
-      if (u.regen > 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.regen * dt);
-      if (u.flash > 0) u.flash = Math.max(0, u.flash - dt);
-      if (u.lunge > 0) u.lunge = Math.max(0, u.lunge - dt);
-      if (u.stun > 0) { u.stun = Math.max(0, u.stun - dt); continue; }
+      if (u.regen > 0 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.regen * simDt);
+      if (u.flash > 0) u.flash = Math.max(0, u.flash - simDt);
+      if (u.lunge > 0) u.lunge = Math.max(0, u.lunge - simDt);
+      if (u.stun > 0) { u.stun = Math.max(0, u.stun - simDt); continue; }
 
       const foes = u.team === 'player' ? aliveE : aliveP;
       let target: BattleUnit | null = null;
@@ -738,15 +893,15 @@ class CixianAutoChessGame {
       u.node.rotation.y = ang;
 
       if (bestD > u.range) {
-        // Hop gracefully toward target
-        const spd = 3.2;
-        u.x += (dx / bestD) * spd * dt;
-        u.z += (dz / bestD) * spd * dt;
-        const hop = Math.abs(Math.sin(this.elapsed * 11 + u.uid));
+        const spd = 3.6;
+        u.x += (dx / bestD) * spd * simDt;
+        u.z += (dz / bestD) * spd * simDt;
+        const hop = Math.abs(Math.sin(this.elapsed * 12 + u.uid));
         u.node.position.set(u.x, 0.28 + hop * 0.35, u.z);
       } else {
         u.node.position.set(u.x, 0.28 + (u.lunge > 0 ? 0.25 : 0), u.z);
-        u.atkCd -= dt * u.atkSpd;
+        const rallyMult = u.team === 'player' && this.rallyTimer > 0 ? 1.9 : 1.0;
+        u.atkCd -= simDt * u.atkSpd * rallyMult;
         if (u.atkCd <= 0) {
           u.atkCd = 1.0;
           u.lunge = 0.16;
@@ -754,7 +909,8 @@ class CixianAutoChessGame {
             u.mana = 0;
             this.castUltimate(u, target, foes);
           } else {
-            u.mana = Math.min(100, u.mana + 26);
+            const manaGain = u.team === 'player' && this.activeAugments.has('caochuan') ? 48 : 28;
+            u.mana = Math.min(100, u.mana + manaGain);
             this.doBasicAttack(u, target);
           }
         }
@@ -772,6 +928,9 @@ class CixianAutoChessGame {
       this.spawnBolt(new THREE.Vector3(attacker.x, 1.1, attacker.z), new THREE.Vector3(target.x, 1.1, target.z), UNITS[attacker.unitId].color);
     }
     this.applyDamage(target, dmg, crit);
+    if (attacker.team === 'player' && this.activeAugments.has('pofu')) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(dmg * 0.25));
+    }
   }
 
   private castUltimate(caster: BattleUnit, target: BattleUnit, foes: BattleUnit[]) {
@@ -847,13 +1006,19 @@ class CixianAutoChessGame {
       target.node.visible = false;
       target.hudEl.style.display = 'none';
       this.spawnRing(new THREE.Vector3(target.x, 0.35, target.z), 0xffd233, 2.2, 0.35);
+      if (target.team === 'enemy' && this.activeAugments.has('dianshi')) {
+        this.gold += 2;
+        document.getElementById('lbl-gold')!.textContent = String(this.gold);
+        this.spawnDmgPop(new THREE.Vector3(target.x, 2.5, target.z), '+2✦', true);
+      }
     }
   }
 
   private resolveBattle(won: boolean) {
-    this.phase = 'prep';
+    document.getElementById('battle-dock')!.classList.add('hidden');
     if (won) {
       this.audio.playLevelUp(true);
+      this.winStreak++;
       if (this.stageIdx >= STAGES.length - 1) {
         this.phase = 'end';
         document.getElementById('end-title')!.textContent = '♛ 问鼎磁州 · 完美通关！';
@@ -862,10 +1027,14 @@ class CixianAutoChessGame {
         return;
       }
       this.stageIdx++;
-      const reward = 7 + this.stageIdx * 2;
+      const streakBonus = this.winStreak >= 2 ? this.winStreak : 0;
+      const reward = 7 + this.stageIdx * 2 + streakBonus;
       this.gold += reward;
-      this.showBanner(`★ 胜 利 ！赏金 +${reward} 🪙，进入下一回！`, 1800);
+      this.showBanner(`★ 胜 利 ！赏金 +${reward}✦${streakBonus ? ` (🔥${this.winStreak}连胜!)` : ''}`, 1800);
+      this.openAugmentModal();
+      return;
     } else {
+      this.winStreak = 0;
       this.life--;
       this.gold += 6;
       if (this.life <= 0) {
@@ -875,9 +1044,9 @@ class CixianAutoChessGame {
         document.getElementById('end-modal')!.classList.remove('hidden');
         return;
       }
-      this.showBanner(`惜败！生命 -1，补偿 +6 🪙 调整阵容再战！`, 1800);
+      this.showBanner(`惜败！生命 -1，补偿 +6✦ 调整阵容再战！`, 1800);
+      this.enterPrepPhase();
     }
-    this.enterPrepPhase();
   }
 
   // ==================== VFX ====================

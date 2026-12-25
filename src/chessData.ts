@@ -220,6 +220,75 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   },
 };
 
+export interface AugmentDef {
+  id: string;
+  name: string;
+  tag: string;
+  desc: string;
+  story: string;
+}
+
+export const AUGMENTS: AugmentDef[] = [
+  {
+    id: 'pofu',
+    name: '破釜沉舟',
+    tag: '狂暴输出',
+    desc: '全队攻击力 +55% 且普攻附带 25% 吸血，越战越勇！',
+    story: '项羽巨鹿之战破釜沉舟、仅带三日粮，以少胜多震动天下。',
+  },
+  {
+    id: 'dianshi',
+    name: '点石成金',
+    tag: '经济滚雪球',
+    desc: '立刻获得 ✦ +8 磁币，且每击破 1 名敌人额外爆 ✦ +2 磁币！',
+    story: '以智聚财、广纳名将，迅速凑齐 3★ 传说典藏盲盒阵容。',
+  },
+  {
+    id: 'caochuan',
+    name: '草船借箭',
+    tag: '无限大招',
+    desc: '全队开局满 60 蓝，且每次攻击与受击回蓝速度翻倍！',
+    story: '借敌之锋、反制强敌，成语大招连绵不绝轰炸全场。',
+  },
+  {
+    id: 'binggui',
+    name: '兵贵神速',
+    tag: '锦囊狂甩',
+    desc: '战斗中「主公军令」回复速度 +85%，开局自带 5 令！',
+    story: '战机转瞬即逝，亲手连环砸下九龙大鼎与奇兵扭转乾坤。',
+  },
+  {
+    id: 'shenbing',
+    name: '神兵天降',
+    tag: '天胡白嫖',
+    desc: '立刻空降 1 尊 2★ 典藏手办加入你的阵容，且人口上限 +1！',
+    story: '精兵奇降、直捣黄龙，瞬间战力飙升碾压敌阵。',
+  },
+  {
+    id: 'tiebi',
+    name: '铜墙铁壁',
+    tag: '不死防线',
+    desc: '全队气血上限 +45%，开战立刻获得 300 点鎏金护盾！',
+    story: '固若金汤、稳如磐石，任凭敌军猛攻纹丝不动。',
+  },
+];
+
+export interface TacticalSpell {
+  id: 'ding' | 'rally' | 'shield' | 'summon';
+  name: string;
+  cost: number;
+  icon: string;
+  desc: string;
+  color: string;
+}
+
+export const TACTICAL_SPELLS: TacticalSpell[] = [
+  { id: 'ding', name: '一言九鼎', cost: 4, icon: '鼎', desc: '天降3D九龙鼎砸晕敌群', color: '#f5c242' },
+  { id: 'rally', name: '背水一战', cost: 3, icon: '燃', desc: '全队回血30%+狂暴攻速', color: '#ff6b4a' },
+  { id: 'shield', name: '完璧归赵', cost: 3, icon: '盾', desc: '全队+280翡翠护盾罩', color: '#28d8a8' },
+  { id: 'summon', name: '草木皆兵', cost: 5, icon: '兵', desc: '空降2尊鎏金石狮夹击', color: '#4cd8ff' },
+];
+
 export interface StageWave {
   stage: number;
   title: string;
