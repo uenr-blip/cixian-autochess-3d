@@ -118,7 +118,7 @@ class CixianAutoChessGame {
     this.bindUI();
     await this.loadModels();
 
-    this.board = buildMuseumChessboard(this.models);
+    this.board = buildMuseumChessboard(this.models, this.renderer.capabilities.getMaxAnisotropy());
     this.scene.add(this.board.group, this.pieceRoot, this.fxRoot);
 
     this.startNewGame();
@@ -131,30 +131,30 @@ class CixianAutoChessGame {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 0.98;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
 
-    // Subtle Museum Studio IBL Reflections
+    // Subtle Warm Museum Studio IBL Reflections (keeps white stone warm & blended with twilight!)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.36;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 110);
 
     // Dramatic Warm Golden Museum Spotlights
-    const hemi = new THREE.HemisphereLight(0xffe8c2, 0x16111c, 0.65);
-    const spot = new THREE.SpotLight(0xfff0d4, 5.4, 44, Math.PI * 0.36, 0.55, 0.45);
+    const hemi = new THREE.HemisphereLight(0xffddb0, 0x1a121c, 0.52);
+    const spot = new THREE.SpotLight(0xffe4b8, 4.8, 44, Math.PI * 0.36, 0.58, 0.45);
     spot.position.set(4, 19, 9);
     spot.target.position.set(0, 0, -1.5);
     spot.castShadow = true;
     spot.shadow.mapSize.set(1024, 1024);
-    const keyFill = new THREE.DirectionalLight(0xffdfb0, 1.2);
+    const keyFill = new THREE.DirectionalLight(0xffd296, 1.05);
     keyFill.position.set(-8, 14, 10);
-    const rim = new THREE.DirectionalLight(0x52c8ff, 0.78);
+    const rim = new THREE.DirectionalLight(0x52c8ff, 0.65);
     rim.position.set(-12, 10, -12);
     this.scene.add(hemi, spot, spot.target, keyFill, rim);
 
@@ -954,6 +954,14 @@ class CixianAutoChessGame {
     const dt = Math.min((ts - this.lastTs) / 1000, 0.033);
     this.lastTs = ts;
     this.elapsed += dt;
+
+    // Animate floating golden museum dust motes
+    if (this.board) {
+      for (const m of this.board.dustMotes) {
+        m.mesh.position.y = m.baseY + Math.sin(this.elapsed * m.speed + m.phase) * 0.45;
+        m.mesh.position.x += Math.cos(this.elapsed * 0.3 + m.phase) * dt * 0.12;
+      }
+    }
 
     // Gentle luxury turntable camera drift in prep
     if (this.phase === 'prep') {
