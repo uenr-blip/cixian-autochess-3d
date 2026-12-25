@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1018" />
+  <title>磁州盲盒战棋 · 成语自走棋 3D</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl-canvas"></canvas>
+    <div id="fx-layer"></div>
+
+    <!-- Top Luxury Museum Bar -->
+    <div id="top-bar">
+      <div class="tb-left">
+        <div class="brand-badge">MOTE 3D × 磁州成语自走棋</div>
+        <div id="lbl-stage" class="stage-title">第一回 · 鼓楼初试</div>
+      </div>
+
+      <div class="tb-center">
+        <div id="lbl-hint" class="hint-pill">点击底部盲盒招募棋子，凑齐 3 个相同手办自动升 2★！</div>
+      </div>
+
+      <div class="tb-right">
+        <div class="stat-chip">❤ <span id="lbl-life">3</span></div>
+        <div class="stat-chip gold">🪙 <span id="lbl-gold">12</span></div>
+        <div class="stat-chip cyan">♟ <span id="lbl-pop">2 / 3</span></div>
+        <button id="btn-codex" class="mini-btn" title="成语羁绊图鉴">📖 图鉴</button>
+        <button id="btn-sound" class="mini-btn" title="音效开关">♪</button>
+      </div>
+    </div>
+
+    <!-- Left Synergy Panel (成语羁绊) -->
+    <div id="synergy-panel"></div>
+
+    <!-- Right Selected Unit Inspector -->
+    <div id="inspector" class="hidden">
+      <div class="ins-head">
+        <span id="ins-name">兰陵王 ★</span>
+        <button id="btn-sell" class="sell-btn">卖出 +2🪙</button>
+      </div>
+      <div id="ins-stats" class="ins-stats">气血 620 · 攻击 64</div>
+      <div id="ins-skill" class="ins-skill">大招：兰陵入阵斩</div>
+      <div id="ins-story" class="ins-story"></div>
+      <div class="ins-tip">点击我方蓝玉棋格即可移动/换位</div>
+    </div>
+
+    <!-- Center Toast Banner -->
+    <div id="banner" class="hidden"></div>
+
+    <!-- Bottom Blind-Box Shop & Battle Controls -->
+    <div id="bottom-dock">
+      <div class="dock-actions">
+        <button id="btn-reroll" class="act-btn">🎲 刷新 <span>🪙2</span></button>
+        <button id="btn-level" class="act-btn">⬆ 升人口 <span>🪙4</span></button>
+      </div>
+
+      <div id="shop-cards" class="shop-cards"></div>
+
+      <button id="btn-fight" class="fight-btn">⚔ 开 战 !</button>
+    </div>
+
+    <!-- Idiom Codex Modal -->
+    <div id="codex-modal" class="modal-overlay hidden">
+      <div class="modal-box">
+        <div class="modal-title">📖 磁州 · 邯郸成语羁绊与盲盒图鉴</div>
+        <div id="codex-body" class="codex-body"></div>
+        <button id="btn-codex-close" class="fight-btn small">返回棋盘</button>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat Modal -->
+    <div id="end-modal" class="modal-overlay hidden">
+      <div class="modal-box center">
+        <div id="end-title" class="modal-title">大获全胜！</div>
+        <div id="end-sub" class="end-sub">成功镇服湾漳大墓·北齐镇墓兽，问鼎磁州战棋！</div>
+        <button id="btn-restart" class="fight-btn small">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
